@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'plagiarism_pcx';
-$plugin->version   = 2026112700;
+$plugin->version   = 2026121100;
 $plugin->requires  = 2022112800; // Moodle 4.1 LTS.
 $plugin->supported = [401, 503]; // Moodle 4.1 to 5.3.
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = '0.1.1';
+$plugin->release   = '0.1.2';

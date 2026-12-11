@@ -35,12 +35,11 @@ final class connection {
      * @return array
      */
     public static function get(bool $fresh = false): array {
-        global $DB;
         if ($fresh) {
-            $raw = $DB->get_field('config_plugins', 'value', ['plugin' => 'plagiarism_pcx', 'name' => self::NAME]);
-        } else {
-            $raw = get_config('plagiarism_pcx', self::NAME);
+            // Drop this request's cached copy so get_config() reads the stored value.
+            \cache::make('core', 'config')->delete('plagiarism_pcx');
         }
+        $raw = get_config('plagiarism_pcx', self::NAME);
         $value = $raw ? json_decode((string) $raw, true) : null;
         return is_array($value) ? $value : [];
     }
