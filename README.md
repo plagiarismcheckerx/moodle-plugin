@@ -3,6 +3,11 @@
 Check assignment submissions for plagiarism and AI writing with
 [Plagiarism Checker X](https://plagiarismcheckerx.com), right from the Moodle grading page.
 
+> **Requires a paid Plagiarism Checker X account.** The plugin itself is free and has no locked
+> features, but checks run on the Plagiarism Checker X service and spend words from a paid plan
+> (see https://plagiarismcheckerx.com/pricing). The free test on plagiarismcheckerx.com is not
+> available inside Moodle.
+
 ## Features
 
 - Checks online text answers and submitted files (.docx, .odt, .txt, .md, .html).
@@ -18,7 +23,7 @@ Check assignment submissions for plagiarism and AI writing with
 ## Requirements
 
 - Moodle 4.1 or later.
-- A Plagiarism Checker X account (https://plagiarismcheckerx.com) with words on its plan.
+- A Plagiarism Checker X account (https://plagiarismcheckerx.com) on a paid plan.
 - The Moodle server must be able to make outgoing HTTPS requests to api.plagiarismcheckerx.com.
 
 ## Installation
