@@ -32,6 +32,9 @@ final class api {
     /** @var string Public API prefix. */
     public const PREFIX = '/api/public/v1';
 
+    /** @var string Free check API prefix. */
+    public const TRIAL_PREFIX = '/api/v1';
+
     /**
      * Call the public API.
      *
@@ -56,6 +59,20 @@ final class api {
             }
         }
         return $res;
+    }
+
+    /**
+     * Call the free check API, which needs no account.
+     *
+     * @param string $method GET or POST.
+     * @param string $path e.g. '/trial/scan'.
+     * @param string $token The free check's own token, '' to start one.
+     * @param array|null $body JSON body.
+     * @return array{status:int, body:array}
+     */
+    public static function trial(string $method, string $path, string $token = '', ?array $body = null): array {
+        $headers = $token === '' ? [] : ['X-Trial-Token' => $token];
+        return self::send($method, $path, $body, $headers, '', self::TRIAL_PREFIX);
     }
 
     /**
@@ -84,17 +101,27 @@ final class api {
      * @param string $path
      * @param array|null $body
      * @param array $headers
-     * @param string $token
+     * @param string $token Bearer token, '' for none.
+     * @param string $prefix
      * @return array{status:int, body:array}
      */
-    private static function send(string $method, string $path, ?array $body, array $headers, string $token): array {
+    private static function send(
+        string $method,
+        string $path,
+        ?array $body,
+        array $headers,
+        string $token,
+        string $prefix = self::PREFIX
+    ): array {
         global $CFG;
         $curl = new \curl(['ignoresecurity' => false]);
         $lines = [
-            'Authorization: Bearer ' . $token,
             'Accept: application/json',
             'User-Agent: PlagiarismCheckerX-Moodle/' . get_config('plagiarism_pcx', 'version') . '; ' . $CFG->wwwroot,
         ];
+        if ($token !== '') {
+            $lines[] = 'Authorization: Bearer ' . $token;
+        }
         foreach ($headers as $name => $value) {
             $lines[] = $name . ': ' . $value;
         }
@@ -103,7 +130,7 @@ final class api {
         }
         $curl->setHeader($lines);
         $options = ['CURLOPT_TIMEOUT' => 30, 'CURLOPT_CONNECTTIMEOUT' => 10];
-        $url = brand::api_base() . self::PREFIX . $path;
+        $url = brand::api_base() . $prefix . $path;
         $payload = $body === null ? '' : json_encode($body);
 
         switch ($method) {
@@ -124,7 +151,12 @@ final class api {
         $decoded = json_decode((string) $raw, true);
         $out = ['status' => $status, 'body' => is_array($decoded) ? $decoded : []];
         if ($status >= 400 && empty($out['body']['error'])) {
-            $out['body'] = ['error' => ['code' => 'server_error', 'message' => get_string('error_server', 'plagiarism_pcx')]];
+            $message = $out['body']['message'] ?? '';
+            $out['body'] = ['error' => [
+                'code' => 'server_error',
+                'message' => $status < 500 && is_string($message) && $message !== '' ? $message
+                    : get_string('error_server', 'plagiarism_pcx'),
+            ]];
         }
         return $out;
     }

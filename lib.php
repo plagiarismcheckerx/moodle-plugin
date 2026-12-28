@@ -18,7 +18,7 @@
  * Plagiarism Checker X: the plagiarism API hooks.
  *
  * Nothing is checked automatically: a teacher clicks Check next to a submission, which spends
- * words from the connected account.
+ * words from the connected account, or runs a free check when the site is not connected.
  *
  * @package    plagiarism_pcx
  * @copyright  2026 Plagiarism Checker X
@@ -26,6 +26,7 @@
  */
 
 use plagiarism_pcx\checker;
+use plagiarism_pcx\connection;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -109,7 +110,16 @@ class plagiarism_plugin_pcx extends plagiarism_plugin {
             return $this->wrap($out . ($cancheck ? $button(get_string('tryagain', 'plagiarism_pcx')) : ''));
         }
 
-        $out = $this->badges(json_decode((string) $row->results, true) ?: []);
+        $results = json_decode((string) $row->results, true) ?: [];
+        $out = $this->badges($results);
+        $partial = !empty($results['trial']) && $results['trial']['total'] > $results['trial']['words'];
+        if ($partial) {
+            $out .= html_writer::span(
+                get_string('trial_partial', 'plagiarism_pcx', $results['trial']['words']),
+                'pcx-muted',
+                ['title' => get_string('trial_partial_title', 'plagiarism_pcx', (object) $results['trial'])]
+            );
+        }
         if (!empty($row->reporturl)) {
             $out .= html_writer::link(
                 $row->reporturl,
@@ -126,6 +136,8 @@ class plagiarism_plugin_pcx extends plagiarism_plugin {
             if ($cancheck) {
                 $out .= $button(get_string('recheck', 'plagiarism_pcx'));
             }
+        } else if ($partial && $cancheck && connection::is_connected()) {
+            $out .= $button(get_string('checkfull', 'plagiarism_pcx'));
         }
         return $this->wrap($out);
     }

@@ -232,7 +232,10 @@ final class checker {
         }
 
         $row = self::get((int) $cm->id, $userid, $itemkey);
-        $previous = $row && $row->scanid !== '' ? $row->scanid : '';
+        if (!connection::is_connected()) {
+            return self::start_free($row, $cm, $userid, $itemkey, $text, $identifier, $modules);
+        }
+        $previous = $row && $row->scanid !== '' && !trial::is_trial($row) ? $row->scanid : '';
         $body = [
             'text' => $text,
             'modules' => $modules,
@@ -257,35 +260,123 @@ final class checker {
             $res = api::request('POST', '/scans', $body, $headers);
         }
         if ($res['status'] !== 202) {
+            if (self::refused_without_plan($res)) {
+                return self::start_free($row, $cm, $userid, $itemkey, $text, $identifier, $modules);
+            }
             return api::message($res);
         }
         if (empty($res['body']['modules']['accepted'])) {
+            if (self::refused_without_plan($res)) {
+                return self::start_free($row, $cm, $userid, $itemkey, $text, $identifier, $modules);
+            }
             $rejected = $res['body']['modules']['rejected'] ?? [];
             return (string) ($rejected[0]['message'] ?? get_string('error_server', 'plagiarism_pcx'));
         }
 
+        self::save_started($row, $cm, $userid, $itemkey, $identifier, $modules, (string) $res['body']['scan_id']);
+        return '';
+    }
+
+    /**
+     * Start a free check of the first words.
+     *
+     * @param \stdClass|null $row The item's earlier check, which is replaced.
+     * @param \cm_info|\stdClass $cm
+     * @param int $userid
+     * @param string $itemkey
+     * @param string $text
+     * @param string $identifier
+     * @param string[] $modules
+     * @return string '' on success, else the message to show.
+     */
+    private static function start_free(
+        ?\stdClass $row,
+        $cm,
+        int $userid,
+        string $itemkey,
+        string $text,
+        string $identifier,
+        array $modules
+    ): string {
+        $trial = trial::start($text, $modules);
+        if ($trial['error'] !== '') {
+            return $trial['error'];
+        }
+        self::save_started($row, $cm, $userid, $itemkey, $identifier, $modules, $trial['scanid'], json_encode($trial['state']));
+        return '';
+    }
+
+    /**
+     * Whether a refused check is due to the account having no active plan, so a free check can run
+     * instead. Other refusals (such as no words left on an active plan) are shown as they are.
+     *
+     * @param array $res The refusal.
+     * @return bool
+     */
+    private static function refused_without_plan(array $res): bool {
+        // A bad token, too many requests or a server problem says nothing about the plan.
+        if (in_array($res['status'], [401, 429], true) || $res['status'] >= 500) {
+            return false;
+        }
+        $account = api::request('GET', '/account');
+        return $account['status'] === 200 && self::without_plan($account['body']);
+    }
+
+    /**
+     * Whether an account has no active plan.
+     *
+     * @param array $account The API's account.
+     * @return bool
+     */
+    public static function without_plan(array $account): bool {
+        $plan = $account['plan'] ?? null;
+        return empty($plan) || (is_array($plan) && array_key_exists('active', $plan) && !$plan['active']);
+    }
+
+    /**
+     * Save a check that has just started.
+     *
+     * @param \stdClass|null $row The item's earlier check, which is replaced.
+     * @param \cm_info|\stdClass $cm
+     * @param int $userid
+     * @param string $itemkey
+     * @param string $identifier
+     * @param string[] $modules
+     * @param string $scanid
+     * @param string|null $state A free check's state.
+     */
+    private static function save_started(
+        ?\stdClass $row,
+        $cm,
+        int $userid,
+        string $itemkey,
+        string $identifier,
+        array $modules,
+        string $scanid,
+        ?string $state = null
+    ): void {
+        global $DB;
         $now = time();
         $record = (object) [
             'cm' => (int) $cm->id,
             'userid' => $userid,
             'itemkey' => $itemkey,
             'identifier' => $identifier,
-            'scanid' => (string) $res['body']['scan_id'],
+            'scanid' => $scanid,
             'modules' => implode(',', $modules),
             'status' => 'pending',
-            'results' => null,
+            'results' => $state,
             'reporturl' => '',
             'error' => '',
+            'timecreated' => $now,
             'timemodified' => $now,
         ];
         if ($row) {
             $record->id = $row->id;
             $DB->update_record('plagiarism_pcx_files', $record);
         } else {
-            $record->timecreated = $now;
             $DB->insert_record('plagiarism_pcx_files', $record);
         }
-        return '';
     }
 
     /**
@@ -297,6 +388,20 @@ final class checker {
     public static function refresh(\stdClass $row): \stdClass {
         global $DB;
         if ($row->status !== 'pending') {
+            return $row;
+        }
+        if (trial::is_trial($row)) {
+            $state = trial::refresh(json_decode((string) $row->results, true) ?: ['token' => '', 'runs' => [], 'done' => []]);
+            $row->timemodified = time();
+            if ($state['runs']) {
+                $row->results = json_encode($state);
+            } else {
+                $row->status = 'done';
+                $row->results = json_encode($state['done'] + [
+                    'trial' => ['words' => $state['words'] ?? 0, 'total' => $state['total'] ?? 0],
+                ]);
+            }
+            $DB->update_record('plagiarism_pcx_files', $row);
             return $row;
         }
         $res = api::request('GET', '/scans/' . rawurlencode($row->scanid));

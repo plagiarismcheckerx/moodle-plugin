@@ -25,8 +25,10 @@
 
 use plagiarism_pcx\api;
 use plagiarism_pcx\brand;
+use plagiarism_pcx\checker;
 use plagiarism_pcx\connection;
 use plagiarism_pcx\oauth;
+use plagiarism_pcx\trial;
 
 require_once(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
@@ -93,6 +95,7 @@ echo html_writer::start_div('plagiarism-pcx-settings');
 echo $OUTPUT->heading(get_string('connection', 'plagiarism_pcx'), 3);
 $mode = connection::mode();
 if ($mode === '') {
+    echo $OUTPUT->notification(get_string('trial_intro', 'plagiarism_pcx', trial::WORD_LIMIT), 'info', false);
     echo html_writer::tag('p', get_string('connect_intro', 'plagiarism_pcx', brand::NAME));
     echo $OUTPUT->single_button(
         new moodle_url('/plagiarism/pcx/connect.php', ['start' => 1]),
@@ -131,8 +134,8 @@ if ($mode === '') {
             [get_string('extrawords', 'plagiarism_pcx'), $words($left['extra'] ?? 0)],
         ];
         echo html_writer::table($table);
-        if (isset($account['body']['plan']['active']) && !$account['body']['plan']['active']) {
-            echo $OUTPUT->notification(get_string('planended', 'plagiarism_pcx'), 'warning');
+        if (checker::without_plan($account['body'])) {
+            echo $OUTPUT->notification(get_string('planended', 'plagiarism_pcx', trial::WORD_LIMIT), 'warning');
         }
     } else {
         echo $OUTPUT->notification(s(api::message($account)), 'error');

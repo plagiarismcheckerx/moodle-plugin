@@ -17,7 +17,6 @@
 namespace plagiarism_pcx\task;
 
 use plagiarism_pcx\checker;
-use plagiarism_pcx\connection;
 
 /**
  * Fetch results of running checks, so they are ready when the teacher comes back.
@@ -44,9 +43,6 @@ class update_results extends \core\task\scheduled_task {
      */
     public function execute() {
         global $DB;
-        if (!connection::is_connected()) {
-            return;
-        }
         $now = time();
         $DB->execute(
             "UPDATE {plagiarism_pcx_files} SET status = 'failed', error = :error, timemodified = :now

@@ -23,6 +23,8 @@
  */
 
 use plagiarism_pcx\checker;
+use plagiarism_pcx\connection;
+use plagiarism_pcx\trial;
 
 require_once(__DIR__ . '/../../config.php');
 
@@ -70,5 +72,11 @@ if ($item === checker::TEXT_KEY) {
 $error = checker::start($cm, $userid, $item, $text, $identifier);
 if ($error !== '') {
     redirect($back, $error, null, \core\output\notification::NOTIFY_ERROR);
+}
+$row = checker::get((int) $cm->id, $userid, $item);
+if ($row && trial::is_trial($row) && connection::is_connected()) {
+    // The account has no active plan, so a free check runs instead.
+    $message = get_string('started_free', 'plagiarism_pcx', trial::WORD_LIMIT);
+    redirect($back, $message, null, \core\output\notification::NOTIFY_WARNING);
 }
 redirect($back, get_string('started', 'plagiarism_pcx'), null, \core\output\notification::NOTIFY_SUCCESS);

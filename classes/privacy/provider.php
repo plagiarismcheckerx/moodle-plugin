@@ -75,7 +75,8 @@ class provider implements
                 (object) [
                     'scanid' => $row->scanid,
                     'status' => $row->status,
-                    'results' => $row->results,
+                    // While a check runs this holds only its working state.
+                    'results' => $row->status === 'done' ? $row->results : null,
                     'reporturl' => $row->reporturl,
                     'timecreated' => \core_privacy\local\request\transform::datetime($row->timecreated),
                 ]

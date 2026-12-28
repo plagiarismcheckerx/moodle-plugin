@@ -3,27 +3,29 @@
 Check assignment submissions for plagiarism and AI writing with
 [Plagiarism Checker X](https://plagiarismcheckerx.com), right from the Moodle grading page.
 
-> **Requires a paid Plagiarism Checker X account.** The plugin itself is free and has no locked
-> features, but checks run on the Plagiarism Checker X service and spend words from a paid plan
-> (see https://plagiarismcheckerx.com/pricing). The free test on plagiarismcheckerx.com is not
-> available inside Moodle.
+> **Works without an account or payment.** Out of the box, teachers can run all four checks on the
+> first 250 words of each submission and see the scores in Moodle. This is not a time-limited trial;
+> a daily fair-use limit applies. To check whole submissions and open full reports, connect the
+> site to a Plagiarism Checker X account on a paid plan
+> (see https://plagiarismcheckerx.com/pricing). If that plan ends, free checks continue.
 
 ## Features
 
 - Checks online text answers and submitted files (.docx, .odt, .txt, .md, .html).
 - Four checks, chosen per assignment: Plagiarism, AI Detection, Grammar, Readability.
-- Nothing runs automatically: a teacher clicks **Check** next to a submission. Each check spends
-  words from the connected Plagiarism Checker X account.
-- Results appear next to the submission as one compact row (similarity %, AI score) with a link
-  to the full report in Plagiarism Checker X.
+- Nothing runs automatically: a teacher clicks **Check** next to a submission. If the site is
+  connected to an account, each check spends words from it; otherwise the check is free.
+- Results appear next to the submission as one compact row (similarity %, AI score). With a connected
+  account there is also a link to the full report in Plagiarism Checker X.
 - If the student changes the submission, it shows "Changed since this check" and **Re-check**;
-  a re-check is charged only for the edited words.
+  with a connected account, a re-check is charged only for the edited words.
 - Students see a notice on the submission page that their work may be checked (editable).
 
 ## Requirements
 
 - Moodle 4.1 or later.
-- A Plagiarism Checker X account (https://plagiarismcheckerx.com) on a paid plan.
+- Optional: a Plagiarism Checker X account (https://plagiarismcheckerx.com) on a paid plan, to
+  check more than the first 250 words of a submission.
 - The Moodle server must be able to make outgoing HTTPS requests to api.plagiarismcheckerx.com.
 
 ## Installation
@@ -33,7 +35,8 @@ Check assignment submissions for plagiarism and AI writing with
 2. Visit Site administration → Notifications to finish the install.
 3. Turn on **Enable plagiarism plugins** (Site administration → Development → Advanced features).
 4. Open Site administration → Plugins → Plagiarism → Plagiarism Checker X, tick **Enable
-   Plagiarism Checker X**, and connect the site: click **Connect to Plagiarism Checker X**, or
+   Plagiarism Checker X** and save. Free checks work from here. To check whole submissions,
+   connect the site: click **Connect to Plagiarism Checker X**, or
    paste an API key from your account.
 5. In an assignment's settings, open the **Plagiarism Checker X** section, tick **Use Plagiarism
    Checker X**, and choose the checks.
@@ -47,16 +50,21 @@ Check assignment submissions for plagiarism and AI writing with
 ## External service and privacy
 
 This plugin relies on an external service: **Plagiarism Checker X**, run by Plagiarism Checker X
-outside of Moodle. It does not work without a Plagiarism Checker X account, and checks spend
-words from that account (paid plans; see https://plagiarismcheckerx.com/pricing).
+outside of Moodle. Free checks (the first 250 words) need no account. When the site is connected
+to an account, checks spend words from it (paid plans; see https://plagiarismcheckerx.com/pricing).
 
 **Where data goes:** `https://api.plagiarismcheckerx.com` over HTTPS.
 
-**When data is sent:** nothing is sent until an administrator connects the site. After that,
-data is sent only when a teacher clicks **Check** or **Re-check** on a submission. Nothing is
-sent automatically when students submit.
+**When data is sent:** only when a teacher clicks **Check** or **Re-check** on a submission, and
+while the plugin fetches that check's result. Nothing is sent automatically when students submit.
 
-**What is sent when a teacher checks a submission:**
+**What is sent for a free check (site not connected):** the first 250 words of the submission, the
+checks chosen for the assignment, and the site's web address (in the request's User-Agent).
+
+If the connected account has no active plan, the check is first refused by that account and then
+runs as a free check, so both lists apply.
+
+**What is sent when a teacher checks a submission on a connected site:**
 
 - The text of the submission: online text, or text read on the Moodle server from the
   submitted file. The file itself is not uploaded.
@@ -72,9 +80,10 @@ instead.
 
 **What is not sent:** student names, usernames, email addresses, Moodle user ids, or any other profile data.
 
-**What Plagiarism Checker X keeps:** the submitted text and the check results are stored in the
-Plagiarism Checker X account that connected the site, where the account owner can view and delete
-them. Moodle keeps only the scores, the report link and the check's id.
+**What Plagiarism Checker X keeps:** on a connected site, the submitted text and the check results are
+stored in the Plagiarism Checker X account that connected the site, where the account owner can view and delete
+them. A free check is not linked to any account. Moodle keeps only the scores, the report link and
+the check's id (and, while a free check runs, the temporary token used to fetch its result).
 
 Students see a notice on the submission page that their work may be sent to Plagiarism Checker X
 for checking (the wording can be changed in the plugin settings).
